@@ -16,6 +16,8 @@ import { decideAutocompleteKey, decideKeyRouting } from "./routing";
 
 interface NeovimEditorOptions {
   cwd: string;
+  /** Fewest prompt rows to show, capped at Pi's terminal-relative maximum. */
+  minHeight?: number;
   notify: (message: string, level: "info" | "error") => void;
   colorizeMode?: (mode: string, label: string) => string;
 }
@@ -179,7 +181,7 @@ export class NeovimEditor implements EditorComponent {
     // Re-assert on every frame; the TUI setter is a no-op when unchanged.
     if (!this.tui.getShowHardwareCursor()) this.tui.setShowHardwareCursor(true);
     this.lastWidth = width;
-    this.lastHeight = neovimGridHeight(this.state.displayHeight, this.tui.terminal.rows);
+    this.lastHeight = neovimGridHeight(this.state.displayHeight, this.tui.terminal.rows, this.options.minHeight);
     const contentWidth = this.contentWidth(width);
     if (!this.started) {
       this.started = true;
@@ -205,6 +207,8 @@ export class NeovimEditor implements EditorComponent {
       result.push(
         renderContent(this.error ? this.theme.selectList.noMatch(status) : this.theme.selectList.description(status)),
       );
+      // Reserve the grid's rows so the prompt does not jump once Neovim is ready.
+      for (let row = 1; row < this.lastHeight; row++) result.push(renderContent(""));
     }
     result.push(this.renderModeBorder(width));
     result.push(...this.autocomplete.render(contentWidth).map(renderContent));

@@ -74,7 +74,20 @@ end, { desc = "Submit the current prompt to Pi" })
 -- view top start mid-line ('smoothscroll' keeps that state across redraws).
 -- Reassert scrolloff because user configuration may set it for every window or
 -- markdown buffer.
+--
+-- A configured minimum height can still make the window taller than the whole
+-- buffer. Those rows cannot be filled, so they render blank instead of as '~'.
 vim.wo.smoothscroll = true
+
+local function blank_filler_rows(window)
+  vim.api.nvim_win_call(window, function()
+    -- Only write on change: setting the option redraws, and every redraw
+    -- triggers a state synchronization that lands here again.
+    if vim.opt_local.fillchars:get().eob ~= " " then
+      vim.opt_local.fillchars:append({ eob = " " })
+    end
+  end)
+end
 
 local normalizing_viewport = false
 local function rows_to_end(from_line, last_line)
@@ -96,6 +109,7 @@ local function normalize_viewport()
   end
 
   normalizing_viewport = true
+  pcall(blank_filler_rows, window)
   pcall(vim.api.nvim_win_call, window, function()
     local last_line = vim.fn.line("$")
     local height = vim.api.nvim_win_get_height(0)
@@ -107,8 +121,14 @@ local function normalize_viewport()
       return
     end
     -- The whole buffer must be tall enough to fill the window, otherwise the
-    -- dead rows cannot be filled from above.
+    -- dead rows cannot be filled from above. The buffer then fits entirely, so
+    -- make sure none of it stays scrolled off the top.
     if rows_to_end(1, last_line) < height then
+      local view = vim.fn.winsaveview()
+      if view.topline ~= 1 or view.topfill ~= 0 or view.skipcol ~= 0 then
+        view.topline, view.topfill, view.skipcol = 1, 0, 0
+        vim.fn.winrestview(view)
+      end
       return
     end
     -- Find the largest topline whose row span to the buffer end reaches the

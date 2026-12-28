@@ -20,6 +20,22 @@ pi install npm:@bizmyth/pi-neovim-editor
 
 Restart Pi after installation. Review extensions before installing them; Pi extensions run with your full user permissions.
 
+## Settings
+
+Add a `neovimEditor` object to `~/.pi/agent/settings.json`, or to `.pi/settings.json` in a trusted project to override it there. Run `/reload` to apply changes.
+
+```json
+{
+  "neovimEditor": {
+    "minHeight": 3
+  }
+}
+```
+
+| Setting | Type | Default | Description |
+| --- | --- | --- | --- |
+| `minHeight` | number | `1` | Fewest rows the prompt occupies, excluding its borders. It still grows with content, and never exceeds the maximum: 30% of the terminal's height, or 5 rows if that is larger. |
+
 ## Keys: what Pi keeps and what Neovim gets
 
 Any key that resolves to a Pi action (via your effective keybindings—defaults merged with your keybindings file) goes to Pi. Everything else goes to Neovim. This follows the same rule as Pi's built-in editor.
@@ -86,7 +102,7 @@ Navigating history cycles through previous submissions. Stepping past the newest
 
 - **No mouse forwarding:** Mouse events are not forwarded because Pi's component API does not expose the prompt grid's absolute screen coordinates.
 - **No external UI / multigrid:** Neovim external popup widgets and multigrid are disabled. The command line renders in the prompt grid's bottom row, while popup menus and floating windows are composed directly into Neovim's line grid.
-- **Grid height:** The grid starts at one row, grows with content, and scrolls when reaching Pi's terminal-relative editor maximum.
+- **Grid height:** The grid starts at one row (or [`minHeight`](#settings)), grows with content, and scrolls when reaching Pi's terminal-relative editor maximum.
 - **One process per session:** One Neovim child process runs per interactive Pi session and stops when Pi shuts down or reloads.
 
 ## Troubleshooting

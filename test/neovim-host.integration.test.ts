@@ -160,7 +160,7 @@ test('Neovim\'s cursor-obscured "replace" hint never flips the insert-mode indic
   }
 });
 
-test("the editor bottom stays filled: no '~' filler rows below the buffer end", async () => {
+test("the editor bottom stays filled: no filler rows below the buffer end", async () => {
   const errors: string[] = [];
   const host = new NeovimHost({
     cwd: process.cwd(),
@@ -172,17 +172,18 @@ test("the editor bottom stays filled: no '~' filler rows below the buffer end", 
     onExit: () => undefined,
     onRender: () => undefined,
   });
-  // Trailing rows Neovim paints with its '~' end-of-buffer marker are wasted
-  // prompt space and must never render. The viewport normalization runs inside
+  // Rows below the buffer end are wasted prompt space and must never render
+  // while there is content to fill them. The viewport normalization runs inside
   // Neovim before the redraw flush, so filler should never even reach the grid.
+  // Filler renders blank, so discount the buffer's own empty last line.
   const fillerRows = () => {
     const rows = host.grid.render(false).map(stripAnsi);
     let dead = 0;
     for (let i = rows.length - 1; i >= 0; i--) {
-      if (rows[i].trimStart().startsWith("~")) dead++;
+      if (rows[i].trim() === "") dead++;
       else break;
     }
-    return dead;
+    return dead - (host.editorState.lines.at(-1) === "" ? 1 : 0);
   };
   const makeLines = async (count: number): Promise<string[]> => {
     const lines: string[] = [];
@@ -270,6 +271,54 @@ test("the prompt viewport never scrolls past the end of the buffer", async () =>
     await waitFor(() => renderedRows().join("|") === "one|two|three");
 
     expect(renderedRows()).toEqual(["one", "two", "three"]);
+    expect(errors).toEqual([]);
+  } finally {
+    await host.dispose();
+  }
+});
+
+test("a window taller than the prompt shows the whole buffer above blank rows", async () => {
+  const errors: string[] = [];
+  const host = new NeovimHost({
+    cwd: process.cwd(),
+    args: ["--clean", "--cmd", "set fillchars=eob:~,fold:-", "--embed"],
+    onState: () => undefined,
+    onSubmit: () => undefined,
+    onRequestExit: () => undefined,
+    onError: (message) => errors.push(message),
+    onExit: () => undefined,
+    onRender: () => undefined,
+  });
+  const renderedRows = () => host.grid.render(false).map((line) => stripAnsi(line).trimEnd());
+
+  try {
+    await host.start(20, 5);
+    await waitFor(() => renderedRows().join("|") === "||||");
+
+    // Scroll into a long prompt, then delete down to fewer lines than the
+    // window has rows: the remaining lines must scroll back into view.
+    await host.setState(["one", "two", "three", "four", "five", "six", "seven", "eight"], 7, 0);
+    await waitFor(() => renderedRows().join("|") === "four|five|six|seven|eight");
+    host.sendKeys("<Esc>2Gzt");
+    await waitFor(() => renderedRows().join("|") === "two|three|four|five|six");
+    host.sendKeys("jdG");
+    await waitFor(() => renderedRows().join("|") === "one|two|||");
+
+    // Only the end-of-buffer marker changes; other user fillchars survive.
+    await host.setText("");
+    host.sendKeys("<C-r>=&l:fillchars<CR>");
+    await waitFor(() => host.text.includes("fold:-"));
+    // Changing the option later must not bring the marker back.
+    host.sendKeys("<Esc>:set fillchars=eob:~<CR>o<C-r>=&g:fillchars<CR>");
+    await waitFor(() => host.text.endsWith("\neob:~"));
+    await waitFor(() => renderedRows().slice(2).join("|") === "||");
+
+    // Blanking the marker must not redraw forever.
+    await Bun.sleep(100);
+    const version = host.grid.version;
+    await Bun.sleep(100);
+    expect(host.grid.version).toBe(version);
+
     expect(errors).toEqual([]);
   } finally {
     await host.dispose();

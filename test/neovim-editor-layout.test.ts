@@ -14,6 +14,18 @@ describe("embedded Neovim editor height", () => {
     expect(neovimGridHeight(100, 100)).toBe(30);
   });
 
+  test("keeps the configured minimum until content outgrows it", () => {
+    expect(neovimGridHeight(1, 40, 4)).toBe(4);
+    expect(neovimGridHeight(4, 40, 4)).toBe(4);
+    expect(neovimGridHeight(5, 40, 4)).toBe(5);
+    expect(neovimGridHeight(Number.NaN, 40, 4)).toBe(4);
+  });
+
+  test("caps the configured minimum at the terminal-relative maximum", () => {
+    expect(neovimGridHeight(1, 40, 50)).toBe(12);
+    expect(neovimGridHeight(1, 10, 50)).toBe(5);
+  });
+
   test("normalizes invalid or empty measurements to one row", () => {
     expect(neovimGridHeight(0, 40)).toBe(1);
     expect(neovimGridHeight(Number.NaN, 40)).toBe(1);
