@@ -325,6 +325,55 @@ test("a window taller than the prompt shows the whole buffer above blank rows", 
   }
 });
 
+test("the prompt keeps window-local options set by Markdown FileType handlers", async () => {
+  const errors: string[] = [];
+  const host = new NeovimHost({
+    cwd: process.cwd(),
+    args: ["--clean", "--cmd", "autocmd FileType markdown setlocal conceallevel=2", "--embed"],
+    onState: () => undefined,
+    onSubmit: () => undefined,
+    onRequestExit: () => undefined,
+    onError: (message) => errors.push(message),
+    onExit: () => undefined,
+    onRender: () => undefined,
+  });
+
+  try {
+    await host.start(40, 6);
+    host.sendKeys("<C-r>=&filetype . ' ' . &l:conceallevel<CR>");
+    await waitFor(() => host.text !== "");
+    expect(host.text).toBe("markdown 2");
+    expect(errors).toEqual([]);
+  } finally {
+    await host.dispose();
+  }
+});
+
+test("Markdown FileType handlers registered by lazy.nvim's VeryLazy event apply to the prompt", async () => {
+  const errors: string[] = [];
+  const host = new NeovimHost({
+    cwd: process.cwd(),
+    args: ["--clean", "--embed"],
+    onState: () => undefined,
+    onSubmit: () => undefined,
+    onRequestExit: () => undefined,
+    onError: (message) => errors.push(message),
+    onExit: () => undefined,
+    onRender: () => undefined,
+  });
+
+  try {
+    await host.start(40, 6);
+    // The handler reports from inside the prompt, since it runs asynchronously.
+    host.sendKeys("<Esc>:autocmd FileType markdown setlocal spell | call setline(1, 'spell=' . &l:spell)<CR>");
+    host.sendKeys(":doautocmd User VeryLazy<CR>");
+    await waitFor(() => host.text === "spell=1");
+    expect(errors).toEqual([]);
+  } finally {
+    await host.dispose();
+  }
+});
+
 test("Neovim :q requests Pi exit instead of reporting an unexpected child exit", async () => {
   let exitRequests = 0;
   const childExits: boolean[] = [];

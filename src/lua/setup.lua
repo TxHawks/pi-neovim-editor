@@ -58,9 +58,12 @@ vim.api.nvim_buf_set_name(buffer, "[Pi Prompt]")
 vim.bo[buffer].bufhidden = "hide"
 vim.bo[buffer].swapfile = false
 vim.bo[buffer].undofile = false
-vim.bo[buffer].filetype = "markdown"
 vim.api.nvim_set_current_buf(buffer)
 vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+-- Set the filetype only once the buffer is displayed. FileType handlers for a
+-- hidden buffer run in a temporary window, which discards the window-local
+-- options (spell, conceallevel, folds, ...) that Markdown ftplugins set.
+vim.bo[buffer].filetype = "markdown"
 vim.api.nvim_win_set_cursor(0, { row + 1, byte_col })
 vim.api.nvim_buf_create_user_command(buffer, "PiSubmit", function()
   vim.rpcnotify(channel, "pi_submit")
@@ -160,6 +163,19 @@ _G.pi_normalize_prompt_viewport = normalize_viewport
 normalize_viewport()
 
 local group = vim.api.nvim_create_augroup("PiEmbeddedPrompt", { clear = true })
+-- lazy.nvim defers plugins, and LazyVim the user's own autocmds, until its
+-- VeryLazy event, which usually fires after this script. Trigger FileType again
+-- so handlers registered there (spell checking, ...) also see the prompt.
+vim.api.nvim_create_autocmd("User", {
+  group = group,
+  pattern = "VeryLazy",
+  once = true,
+  callback = vim.schedule_wrap(function()
+    if vim.api.nvim_buf_is_valid(buffer) then
+      vim.bo[buffer].filetype = vim.bo[buffer].filetype
+    end
+  end),
+})
 vim.api.nvim_create_autocmd(
   { "TextChanged", "TextChangedI", "CursorMoved", "CursorMovedI", "ModeChanged", "BufEnter" },
   {
