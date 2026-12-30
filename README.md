@@ -32,21 +32,23 @@ Add a `neovimEditor` object to `~/.pi/agent/settings.json`, or to `.pi/settings.
 }
 ```
 
-| Setting | Type | Default | Description |
-| --- | --- | --- | --- |
-| `minHeight` | number | `1` | Fewest rows the prompt occupies, excluding its borders. It still grows with content, and never exceeds the maximum: 30% of the terminal's height, or 5 rows if that is larger. |
+| Setting     | Type   | Default | Description                                                                                                                                                                    |
+| ----------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `minHeight` | number | `1`     | Fewest rows the prompt occupies, excluding its borders. It still grows with content, and never exceeds the maximum: 30% of the terminal's height, or 5 rows if that is larger. |
 
 ## Keys: what Pi keeps and what Neovim gets
 
 Any key that resolves to a Pi action (via your effective keybindings—defaults merged with your keybindings file) goes to Pi. Everything else goes to Neovim. This follows the same rule as Pi's built-in editor.
 
 The one exception is **Escape**. Neovim needs Escape to exit insert, visual, operator-pending, or command-line mode:
+
 - In plain normal mode (with no pending operator or count), Escape is a no-op for Neovim, so it routes to Pi (`app.interrupt` under default bindings).
 - In any other mode, Escape goes directly to Neovim.
 
 Under default bindings, press Escape twice from insert mode to interrupt the agent.
 
 Under Pi's default keybindings:
+
 - `Enter` submits the prompt (`tui.input.submit`).
 - `Shift+Enter` and `Ctrl+J` insert a newline (`tui.input.newLine`).
 - `Ctrl+C` clears the prompt (`app.clear`).
@@ -69,6 +71,7 @@ If you want `Ctrl+C` to reach Neovim instead of clearing the editor, rebind `app
 ```
 
 Additional commands:
+
 - `:PiSubmit` always submits the prompt from Neovim command-line mode.
 - `:q` in Neovim exits Pi rather than restarting the embedded instance.
 
