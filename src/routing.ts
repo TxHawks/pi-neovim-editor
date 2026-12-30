@@ -7,6 +7,7 @@ export type AutocompleteAction = "cancel" | "up" | "down" | "pageUp" | "pageDown
 export interface KeyRoutingContext {
   keybindings: KeybindingsManager;
   autocompleteActive?: boolean;
+  isCommandLine?: boolean;
   isPlainNormal: boolean;
   isEditorEmpty: boolean;
   customActionKeys?: AppKeybinding[];
@@ -94,7 +95,8 @@ export function decideKeyRouting(data: string, context: KeyRoutingContext): KeyR
   }
 
   if (context.keybindings.matches(data, "tui.input.submit")) {
-    return { kind: "submit" };
+    // An open command line (:, /, ?) is what gets submitted, whichever key is bound.
+    return context.isCommandLine ? { kind: "neovim", input: "<CR>" } : { kind: "submit" };
   }
 
   if (context.customActionKeys) {

@@ -75,7 +75,6 @@ export class NeovimEditor implements EditorComponent {
       applyState: (lines, cursorLine, cursorColumn) => {
         void this.host.setState(lines, cursorLine, cursorColumn);
       },
-      submit: () => this.submit(),
     });
   }
 
@@ -261,9 +260,16 @@ export class NeovimEditor implements EditorComponent {
   }
 
   private routeKeys(data: string): void {
-    if (this.autocomplete.active) {
+    const isCommandLine = this.host.isCommandLine;
+    if (this.autocomplete.active && !isCommandLine) {
       const autoAction = decideAutocompleteKey(data, this.keybindings);
-      if (autoAction) {
+      // Confirming only completes. Once a command is typed out there is nothing
+      // left to complete, so a confirm key that is also the submit key runs it.
+      const runsTypedCommand =
+        autoAction === "confirm" &&
+        this.autocomplete.isCommandTyped &&
+        this.keybindings.matches(data, "tui.input.submit");
+      if (autoAction && !runsTypedCommand) {
         this.autocomplete.handleSelection(autoAction);
         return;
       }
@@ -274,6 +280,7 @@ export class NeovimEditor implements EditorComponent {
     const decision = decideKeyRouting(data, {
       keybindings: this.keybindings,
       autocompleteActive: false,
+      isCommandLine,
       isPlainNormal: this.host.isPlainNormal,
       isEditorEmpty: this.getText().length === 0,
       customActionKeys: [...this.actionHandlers.keys()],

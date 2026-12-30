@@ -192,6 +192,24 @@ vim.api.nvim_create_autocmd("WinScrolled", {
     vim.rpcnotify(channel, "pi_state_dirty")
   end,
 })
+-- Typing :w, :q or :wq in the prompt submits it. Cancelling the command line
+-- before it executes leaves variants (:w file, :q!, :qa) and other buffers with
+-- their regular behavior.
+local submit_commands = { w = true, q = true, wq = true }
+vim.api.nvim_create_autocmd("CmdlineLeave", {
+  group = group,
+  pattern = ":",
+  callback = function()
+    if vim.v.event.abort or vim.api.nvim_get_current_buf() ~= buffer then
+      return
+    end
+    if submit_commands[vim.trim(vim.fn.getcmdline())] then
+      -- vim.v.event is a copy in Lua; only Vimscript can modify the original.
+      vim.cmd("let v:event.abort = v:true")
+      vim.rpcnotify(channel, "pi_submit")
+    end
+  end,
+})
 vim.api.nvim_create_autocmd("VimLeavePre", {
   group = group,
   once = true,

@@ -102,6 +102,16 @@ test("empty user config: effective bindings follow Pi defaults", () => {
   expect(ctrlCDecision).toEqual({ kind: "action", action: "app.clear" });
 });
 
+test("the submit key runs an open Neovim command line instead of submitting", () => {
+  const context = { isCommandLine: true, isPlainNormal: false, isEditorEmpty: false };
+  const runCommandLine = { kind: "neovim", input: "<CR>" } as const;
+
+  expect(decideKeyRouting("\r", { ...context, keybindings: makeKeybindings() })).toEqual(runCommandLine);
+
+  const keybindings = makeKeybindings({ "tui.input.submit": "ctrl+enter" });
+  expect(decideKeyRouting("\x1b[13;5u", { ...context, keybindings })).toEqual(runCommandLine);
+});
+
 test("custom bindings: submit bound to ctrl+enter lets Enter reach Neovim", () => {
   const keybindings = makeKeybindings({
     "tui.input.submit": "ctrl+enter",

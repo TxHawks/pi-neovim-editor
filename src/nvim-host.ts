@@ -176,6 +176,10 @@ export class NeovimHost {
     return this.plainNormal;
   }
 
+  get isCommandLine(): boolean {
+    return this.modeName.startsWith("cmdline");
+  }
+
   get text(): string {
     return this.state.lines.join("\n");
   }

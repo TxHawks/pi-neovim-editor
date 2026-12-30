@@ -16,7 +16,6 @@ interface AutocompleteControllerOptions {
   theme: EditorTheme;
   getState: () => NeovimEditorState;
   applyState: (lines: string[], cursorLine: number, cursorColumn: number) => void;
-  submit: () => void;
 }
 
 type CompletionMode = "regular" | "force";
@@ -38,6 +37,12 @@ export class PiAutocompleteController {
 
   get active(): boolean {
     return this.mode !== undefined && this.list !== undefined;
+  }
+
+  /** Whether the selected slash command is already typed out in full. */
+  get isCommandTyped(): boolean {
+    const item = this.list?.getSelectedItem();
+    return !!item && this.prefix === `/${item.value}`;
   }
 
   setProvider(provider: AutocompleteProvider): void {
@@ -125,10 +130,7 @@ export class PiAutocompleteController {
     }
 
     const item = this.list.getSelectedItem();
-    if (!item) return true;
-    const submitSlashCommand = action === "confirm" && this.prefix.startsWith("/");
-    this.apply(item);
-    if (submitSlashCommand) this.options.submit();
+    if (item) this.apply(item);
     return true;
   }
 

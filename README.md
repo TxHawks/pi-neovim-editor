@@ -54,6 +54,10 @@ Under Pi's default keybindings:
 - `Ctrl+C` clears the prompt (`app.clear`).
 - `Ctrl+D` exits Pi (`app.exit`), but only when the prompt is empty. When the prompt has text, `Ctrl+D` reaches Neovim (for half-page scroll in normal mode or dedent in insert mode).
 
+While Neovim's command line is open (`:`, `/` or `?`), the submit key runs the command line instead of submitting the prompt.
+
+While Pi's suggestions are open, `Enter` (`tui.select.confirm`) completes the selected entry without submitting. If the slash command is already typed out in full and `Enter` is your submit key, it runs the command.
+
 If you prefer Enter to insert newlines and submit with `Ctrl+Enter`, bind `tui.input.submit` to `ctrl+enter` in `~/.pi/agent/keybindings.json`. This frees Enter to fall through to Neovim:
 
 ```json
@@ -73,7 +77,8 @@ If you want `Ctrl+C` to reach Neovim instead of clearing the editor, rebind `app
 Additional commands:
 
 - `:PiSubmit` always submits the prompt from Neovim command-line mode.
-- `:q` in Neovim exits Pi rather than restarting the embedded instance.
+- `:w`, `:q` and `:wq` submit the prompt while `[Pi Prompt]` is focused. In other buffers they keep their Neovim behavior.
+- `:qa` (or `:q!`) in Neovim exits Pi rather than restarting the embedded instance.
 
 ## Prompt buffer
 

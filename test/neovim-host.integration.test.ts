@@ -374,30 +374,87 @@ test("Markdown FileType handlers registered by lazy.nvim's VeryLazy event apply 
   }
 });
 
-test("Neovim :q requests Pi exit instead of reporting an unexpected child exit", async () => {
+test(":w, :q and :wq submit the prompt without leaving Neovim", async () => {
+  const submitted: string[] = [];
+  const errors: string[] = [];
+  const messages: string[] = [];
   let exitRequests = 0;
-  const childExits: boolean[] = [];
   const host = new NeovimHost({
     cwd: process.cwd(),
     args: ["--clean", "--embed"],
     onState: () => undefined,
-    onSubmit: () => undefined,
+    // Mirrors NeovimEditor.submit(): read the prompt, then clear it.
+    onSubmit: () => {
+      submitted.push(host.text);
+      void host.setText("");
+    },
     onRequestExit: () => {
       exitRequests += 1;
     },
-    onError: () => undefined,
-    onExit: (unexpected) => childExits.push(unexpected),
+    onError: (message) => errors.push(message),
+    onMessage: (text) => messages.push(text),
+    onExit: () => undefined,
     onRender: () => undefined,
   });
 
   try {
     await host.start(40, 6);
-    host.sendKeys("<Esc>:q<CR>");
-    await waitFor(() => childExits.length === 1);
+    for (const command of ["w", "q", "wq"]) {
+      await waitFor(() => host.mode === "insert");
+      host.sendKeys(`prompt ${command}<Esc>`);
+      await waitFor(() => host.text === `prompt ${command}` && host.mode === "normal");
+      host.sendKeys(`:${command}<CR>`);
+      await waitFor(() => submitted.at(-1) === `prompt ${command}` && host.text === "");
+    }
+    await waitFor(() => host.mode === "insert");
+    expect(messages).toEqual([]);
 
-    expect(exitRequests).toBe(1);
-    expect(childExits).toEqual([false]);
+    // A cancelled command line does not submit.
+    host.sendKeys("draft<Esc>:w<Esc>");
+    await waitFor(() => host.text === "draft" && host.mode === "normal");
+
+    // Other buffers keep the regular command: :q closes the split.
+    host.sendKeys(":new<CR>");
+    await waitFor(() => !host.editorState.promptBufferActive);
+    host.sendKeys(":q<CR>");
+    await waitFor(() => host.editorState.promptBufferActive);
+
+    expect(submitted).toEqual(["prompt w", "prompt q", "prompt wq"]);
+    expect(host.text).toBe("draft");
+    expect(exitRequests).toBe(0);
+    expect(errors).toEqual([]);
   } finally {
     await host.dispose();
   }
 });
+
+test.each(["qa", "q!"])(
+  "Neovim :%s requests Pi exit instead of reporting an unexpected child exit",
+  async (command) => {
+    let exitRequests = 0;
+    const childExits: boolean[] = [];
+    const host = new NeovimHost({
+      cwd: process.cwd(),
+      args: ["--clean", "--embed"],
+      onState: () => undefined,
+      onSubmit: () => undefined,
+      onRequestExit: () => {
+        exitRequests += 1;
+      },
+      onError: () => undefined,
+      onExit: (unexpected) => childExits.push(unexpected),
+      onRender: () => undefined,
+    });
+
+    try {
+      await host.start(40, 6);
+      host.sendKeys(`<Esc>:${command}<CR>`);
+      await waitFor(() => childExits.length === 1);
+
+      expect(exitRequests).toBe(1);
+      expect(childExits).toEqual([false]);
+    } finally {
+      await host.dispose();
+    }
+  },
+);
